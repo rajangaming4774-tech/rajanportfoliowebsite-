@@ -17,7 +17,7 @@ export const profile = {
 }
 
 export const contact = {
-  email: 'rajanmfreelancer@gmail.com',
+  email: 'r37059391@gmail.com',
   whatsapp: '+91 88070 62029',
   whatsappUrl:
     'https://wa.me/918807062029?text=Hi%20Rajan%2C%20I%27m%20interested%20in%20working%20with%20you',
