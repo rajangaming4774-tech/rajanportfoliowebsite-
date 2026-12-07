@@ -1,0 +1,173 @@
+.opening {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0b0906;
+  color: #f4ead8;
+  font-family: var(--sans);
+  user-select: none;
+}
+
+.opening-canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+/* Warm grade + vignette, like a graded film frame */
+.opening-grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 55%, transparent 50%, rgba(20, 10, 4, 0.42) 100%),
+    linear-gradient(180deg, rgba(255, 170, 90, 0.06), rgba(40, 20, 10, 0.18));
+  mix-blend-mode: multiply;
+}
+
+/* Letterbox bars slide in as the shot starts */
+.opening-bars span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #060504;
+  transition: transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s;
+}
+.opening-bars span:first-child {
+  top: 0;
+  transform: translateY(-100%);
+}
+.opening-bars span:last-child {
+  bottom: 0;
+  transform: translateY(100%);
+}
+.opening.is-ready .opening-bars span {
+  transform: none;
+}
+
+/* Black curtain until the scene has compiled; fades back in on ENTER */
+.opening-curtain {
+  position: absolute;
+  inset: 0;
+  background: #060504;
+  pointer-events: none;
+  transition: opacity 2.2s ease;
+}
+.opening.is-ready .opening-curtain {
+  opacity: 0;
+}
+.opening.is-leaving .opening-curtain {
+  opacity: 1;
+  transition-duration: 0.9s;
+}
+
+/* Titles: bottom-left, over the darker foreground */
+.opening-titles {
+  position: absolute;
+  left: max(6vw, 20px);
+  right: 20px;
+  bottom: calc(9vh + 7vh);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+.opening-titles > * {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.opening.is-ready .opening-titles > * {
+  animation: opening-rise 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+.opening.is-ready .opening-name {
+  animation-delay: 5.5s;
+}
+.opening.is-ready .opening-role {
+  animation-delay: 7s;
+}
+.opening.is-ready .opening-tag {
+  animation-delay: 8.3s;
+}
+.opening.is-ready .opening-enter {
+  animation-delay: 10s;
+}
+.opening.is-ready .opening-hint {
+  animation-delay: 10.6s;
+}
+.opening.is-still.is-ready .opening-titles > * {
+  animation-delay: 0.6s;
+}
+
+.opening-name {
+  margin: 0;
+  font-family: 'Cinzel', 'Trajan Pro', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(44px, 8.5vw, 112px);
+  line-height: 0.95;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fbf1df;
+}
+.opening-role {
+  margin: 0;
+  font-size: clamp(11px, 1.35vw, 16px);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #e9c48f;
+}
+.opening-tag {
+  margin: 6px 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(18px, 2.3vw, 28px);
+  color: #f1e3c8;
+}
+
+.opening-enter {
+  margin-top: 18px;
+  padding: 14px 34px;
+  border: 1px solid rgba(251, 233, 200, 0.75);
+  background: rgba(14, 9, 5, 0.35);
+  backdrop-filter: blur(4px);
+  color: #fbf1df;
+  font: 600 13px var(--sans);
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s, letter-spacing 0.35s;
+}
+.opening-enter:hover,
+.opening-enter:focus-visible {
+  background: #fbf1df;
+  color: #1a120b;
+  letter-spacing: 0.5em;
+  outline: none;
+}
+.opening-hint {
+  margin: 0;
+  font: 500 11px var(--sans);
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: rgba(244, 234, 216, 0.6);
+}
+@media (pointer: coarse) {
+  .opening-hint {
+    display: none;
+  }
+}
+
+@keyframes opening-rise {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-bars span,
+  .opening-curtain {
+    transition: none;
+  }
+}
