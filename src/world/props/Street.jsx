@@ -1,7 +1,9 @@
 import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useTexture } from '@react-three/drei'
 import {
   AdditiveBlending,
+  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   DoubleSide,
@@ -12,6 +14,7 @@ import {
   Object3D,
   RepeatWrapping,
   SRGBColorSpace,
+  Vector2,
 } from 'three'
 import { CylinderCollider, RigidBody } from '@react-three/rapier'
 import { ROADS, SEA_X } from '../zones'
@@ -21,7 +24,6 @@ import { Body } from './Landmarks'
 import { THIN_PROPS } from '../collision'
 
 const PI = Math.PI
-const ROAD = '#3d3d40'
 const LINE = '#ecebe6'
 
 // One RigidBody holding many thin cylinder colliders (lamp posts, palm trunks, ...)
@@ -46,7 +48,6 @@ function buildRoads() {
     const z = -54 + hash(i, 2) * 118
     k.circle(['#9c8560', '#b09972', '#a38b64', '#948058'][i % 4], [2 + hash(i, 3) * 5, 10], [x, 0.006, z], { r: flat })
   }
-  ROADS.forEach(([x, z, w, l]) => k.plane(ROAD, [w, l], [x, 0.012, z], { r: flat }))
   const inOther = (x, z, self) =>
     ROADS.some(([cx, cz, w, l], i) => i !== self && Math.abs(x - cx) < w / 2 + 0.8 && Math.abs(z - cz) < l / 2 + 0.8)
   const dash = (x, z, w, l, self) => {
@@ -62,9 +63,69 @@ function buildRoads() {
   return k.build()
 }
 
+// The road surface: photo-scanned asphalt (Quixel Megascans "Asphalt Road", via Fab),
+// tiled in world space every TILE metres so it lines up across roads and junctions.
+const TILE = 5
+const ASPHALT_MAPS = ['/textures/asphalt/color.jpg', '/textures/asphalt/normal.jpg', '/textures/asphalt/orm.jpg']
+function buildAsphalt() {
+  const pos = []
+  const uv = []
+  const idx = []
+  ROADS.forEach(([cx, cz, w, l], i) => {
+    const x0 = cx - w / 2
+    const x1 = cx + w / 2
+    const z0 = cz - l / 2
+    const z1 = cz + l / 2
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+      pos.push(x, 0.012, z)
+      uv.push(x / TILE, z / TILE)
+    }
+    const o = i * 4
+    idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3)
+  })
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+function Asphalt() {
+  const geometry = cached('asphalt', buildAsphalt)
+  const maxAniso = useThree((s) => s.gl.capabilities.getMaxAnisotropy())
+  const [map, normalMap, orm] = useTexture(ASPHALT_MAPS, (loaded) => {
+    loaded.forEach((t, i) => {
+      t.wrapS = t.wrapT = RepeatWrapping
+      t.anisotropy = Math.min(8, maxAniso)
+      if (i === 0) t.colorSpace = SRGBColorSpace
+      t.needsUpdate = true
+    })
+  })
+  const material = useMemo(() => {
+    // ORM packs ambient occlusion (R) and roughness (G); the normal map is DirectX-style (green flipped)
+    return new MeshStandardMaterial({
+      map,
+      normalMap,
+      normalScale: new Vector2(1, -1),
+      aoMap: orm,
+      roughnessMap: orm,
+      roughness: 1,
+      metalness: 0,
+      color: '#d2d2d6',
+    })
+  }, [map, normalMap, orm])
+  return <mesh geometry={geometry} material={material} receiveShadow />
+}
+
 export function Roads() {
   const kit = cached('roads', buildRoads)
-  return <KitMesh kit={kit} shadows={false} />
+  return (
+    <>
+      <Asphalt />
+      <KitMesh kit={kit} shadows={false} />
+    </>
+  )
 }
 
 /* ---------- street lamps ---------- */
