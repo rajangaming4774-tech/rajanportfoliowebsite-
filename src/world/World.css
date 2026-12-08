@@ -83,6 +83,12 @@
   cursor: pointer;
   backdrop-filter: blur(6px);
 }
+a.hud-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .hud-btn:hover,
 .hud-btn:focus-visible {
   border-color: var(--amber);

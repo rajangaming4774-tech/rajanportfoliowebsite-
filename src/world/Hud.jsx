@@ -54,6 +54,9 @@ export default function Hud({
           <button type="button" className="hud-btn" onClick={onOutfit} title="Change outfit">
             👕 {outfit === 'formal' ? 'Formal' : outfit === 'casual' ? 'Casual' : 'Street'}
           </button>
+          <a className="hud-btn" href="/unreal-version/" target="_blank" rel="noopener" title="See the Unreal Engine version">
+            🎮 Unreal version
+          </a>
           <button type="button" className="hud-btn" onClick={onTerminal}>
             &gt;_ Terminal
           </button>
