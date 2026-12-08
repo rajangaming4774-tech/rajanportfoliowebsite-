@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rajan Portfolio City — Unreal Engine 5 version</title>
+<meta name="description" content="The Unreal Engine 5 rebuild of Rajan's Chennai city portfolio game.">
+<style>
+  :root { --bg:#0d0f12; --panel:#161a20; --line:#2a313b; --text:#e9e6df; --dim:#9aa3ad; --amber:#ffb347; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px; }
+  header { padding:72px 0 36px; }
+  .tag { color:var(--amber); font:600 13px/1 ui-monospace,Consolas,monospace; letter-spacing:.12em; text-transform:uppercase; }
+  h1 { font-size:clamp(32px,6vw,56px); line-height:1.08; margin:14px 0 14px; text-wrap:balance; }
+  p.lead { color:var(--dim); max-width:62ch; margin:0 0 28px; font-size:18px; }
+  .btns { display:flex; gap:12px; flex-wrap:wrap; }
+  a.btn { display:inline-block; padding:13px 22px; border-radius:10px; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--text); background:var(--panel); }
+  a.btn.primary { background:var(--amber); border-color:var(--amber); color:#1a1205; }
+  a.btn:hover { filter:brightness(1.1); }
+  .hero { margin:36px 0 12px; border-radius:14px; overflow:hidden; border:1px solid var(--line); }
+  .hero img, .grid img { display:block; width:100%; height:auto; }
+  h2 { font-size:22px; margin:44px 0 16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  figure { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  figcaption { padding:10px 14px; color:var(--dim); font-size:14px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; color:var(--dim); margin:36px 0; }
+  .note b { color:var(--text); }
+  code { font:14px ui-monospace,Consolas,monospace; color:var(--amber); }
+  footer { color:var(--dim); font-size:14px; padding:24px 0 56px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tag">Unreal Engine 5.8 · Chennai</div>
+    <h1>Rajan Portfolio City, rebuilt in Unreal Engine</h1>
+    <p class="lead">A third-person walk through Chennai: the airport with airliners taking off and landing, Marina Beach with a moving sea, the temple, buses you can ride and streets full of people.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://www.iamrajanhere.in">Play the web version in your browser</a>
+      <a class="btn" href="https://github.com/rajangaming4774-tech/portfolio-rajan">Get the Unreal project</a>
+    </div>
+  </header>
+
+  <div class="hero"><img src="Previews/stage13-airport-real-planes.jpg" alt="Chennai airport apron with three parked airliners, the terminal and the sea behind"></div>
+
+  <h2>Screenshots from the Unreal version</h2>
+  <div class="grid">
+    <figure><img loading="lazy" src="Previews/stage14-temple-weathered.jpg" alt="Temple gopuram with a granite block base"><figcaption>The temple, with weathered granite and plaster</figcaption></figure>
+    <figure><img loading="lazy" src="Previews/stage13-beach-waves.jpg" alt="Beach with waves and foam"><figcaption>Marina Beach with waves and shore foam</figcaption></figure>
+    <figure><img loading="lazy" src="Previews/stage13-rajan-upright-street.jpg" alt="Rajan standing in a street"><figcaption>Rajan in the city streets</figcaption></figure>
+    <figure><img loading="lazy" src="Previews/stage13-bus-board-trees.jpg" alt="City bus with a route board near the lighthouse"><figcaption>Route 21G by the lighthouse</figcaption></figure>
+    <figure><img loading="lazy" src="Previews/stage13-palms.jpg" alt="Palm trees along the beach road"><figcaption>Palms along the beach road</figcaption></figure>
+    <figure><img loading="lazy" src="Previews/stage13-rajan-upright-airport.jpg" alt="Rajan on the airport apron with airliners"><figcaption>On the apron while a plane rolls out</figcaption></figure>
+  </div>
+
+  <div class="note">
+    <b>Why is there no play button for the Unreal version?</b> Unreal Engine 5 games run as a desktop program, not inside a web page. To play this version, download the project from GitHub and open <code>RajanPortfolio.uproject</code> with Unreal Engine 5.8. The web version linked above plays straight in the browser.
+  </div>
+
+  <footer>Controls in the Unreal version: WASD move · Shift run · Space jump · mouse look · T call auto · B board or leave a bus · N time of day · O outfit</footer>
+</div>
+</body>
+</html>
