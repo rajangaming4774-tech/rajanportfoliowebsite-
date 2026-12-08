@@ -67,11 +67,12 @@ function NightLamps() {
 function DevHandle() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
   useEffect(() => {
-    window.__r3f = { gl, scene }
+    window.__r3f = { gl, scene, camera }
     return () => {
       delete window.__r3f
     }
-  }, [gl, scene])
+  }, [gl, scene, camera])
   return null
 }

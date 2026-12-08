@@ -1,8 +1,8 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
-import { AdditiveBlending } from 'three'
+import { AdditiveBlending, MeshStandardMaterial } from 'three'
 import { BEACH_X, SEA_X, WORLD_BOUNDS, ZONES } from './zones'
 import { Gopuram, Library, Lighthouse, OmrCorridor, RiponBuilding, TeaKadai } from './props/Landmarks'
 import { Birds, BeachDecor, Boats, BusStop, Lamps, Palms, Roads, Shoreline, Stalls } from './props/Street'
@@ -107,15 +107,73 @@ function Ground() {
   )
 }
 
+// The sea: a single plane whose surface is drawn in the shader. Six sine swells give
+// moving normals for the sun to glint off; colour runs from shallow turquoise at the
+// beach to deep blue; foam lines roll in and a lapping white edge washes the sand.
+const SEA_GLSL = /* glsl */ `
+uniform float uSeaTime;
+uniform float uSeaShore;
+varying vec3 vSeaW;
+vec2 seaSlope(vec2 p, float t) {
+  vec2 g = vec2(0.0); vec2 d;
+  d = vec2(-0.95, 0.31); g += d * (0.060 * 0.55 * cos(dot(p, d) * 0.55 - t * 1.10));
+  d = vec2(-0.80, -0.60); g += d * (0.035 * 0.93 * cos(dot(p, d) * 0.93 - t * 1.45));
+  d = vec2(-0.60, 0.80); g += d * (0.020 * 1.70 * cos(dot(p, d) * 1.70 - t * 1.90));
+  d = vec2(0.35, 0.94); g += d * (0.012 * 3.10 * cos(dot(p, d) * 3.10 - t * 2.60));
+  d = vec2(-0.99, -0.10); g += d * (0.007 * 5.30 * cos(dot(p, d) * 5.30 - t * 3.40));
+  d = vec2(-0.50, -0.86); g += d * (0.004 * 8.70 * cos(dot(p, d) * 8.70 - t * 4.30));
+  return g;
+}
+`
+const SEA_COLOR = /* glsl */ `
+  float sD = vSeaW.x - uSeaShore;
+  float sT = uSeaTime;
+  float sWob = sin(vSeaW.z * 0.31 + sT * 0.7) * 0.6 + sin(vSeaW.z * 1.13 - sT * 0.5) * 0.25;
+  float sLap = 2.6 + 1.4 * sin(sT * 0.9 + vSeaW.z * 0.17) + sWob;
+  float sEdge = clamp(1.0 - sD / max(sLap, 0.01), 0.0, 1.0);
+  float sPh = (sD + sWob) / 11.0 + sT * 0.16;
+  float sBand = pow(clamp(sin(sPh * 6.2832) * 0.5 + 0.5, 0.0, 1.0), 14.0) * clamp(1.0 - sD / 70.0, 0.0, 1.0) * clamp(sD / 3.0, 0.0, 1.0);
+  float sSp = sin(vSeaW.x * 2.1 + vSeaW.z * 1.7 + sT) * sin(vSeaW.z * 2.9 - vSeaW.x * 1.3 - sT * 1.3) * 0.5 + 0.5;
+  float sFoam = clamp(sEdge * 0.9 + sBand * (0.55 + 0.45 * sSp), 0.0, 1.0);
+  float sDepth = clamp(sD / 160.0, 0.0, 1.0);
+  vec3 sCol = mix(vec3(0.05, 0.36, 0.38), vec3(0.008, 0.07, 0.14), pow(sDepth, 0.6));
+  diffuseColor.rgb = mix(sCol, vec3(0.9, 0.93, 0.93), sFoam);
+  diffuseColor.a = clamp(mix(0.78, 0.97, smoothstep(0.0, 0.25, sDepth)) + sFoam, 0.0, 1.0);
+`
+const SEA_NORMAL = /* glsl */ `
+  {
+    float sFar = clamp(1.0 - sD / 600.0, 0.0, 1.0);
+    vec2 sG = seaSlope(vSeaW.xz, uSeaTime) * (1.5 * sFar + 0.25) * (1.0 - sFoam * 0.7);
+    normal = normalize((viewMatrix * vec4(normalize(vec3(-sG.x, 1.0, -sG.y)), 0.0)).xyz);
+  }
+`
+const SEA_UNIFORMS = { uSeaTime: { value: 0 }, uSeaShore: { value: SEA_X } }
+
 function Sea() {
   const ref = useRef()
+  const material = useMemo(() => {
+    const m = new MeshStandardMaterial({ color: COLORS.sea, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.92 })
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, SEA_UNIFORMS)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSeaW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + SEA_GLSL)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + SEA_COLOR)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, sFoam);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SEA_NORMAL)
+    }
+    m.customProgramCacheKey = () => 'sea-waves'
+    return m
+  }, [])
   useFrame(({ clock }) => {
-    ref.current.position.y = 0.06 + Math.sin(clock.elapsedTime * 0.8) * 0.04
+    SEA_UNIFORMS.uSeaTime.value = clock.elapsedTime
+    ref.current.position.y = 0.06 + Math.sin(clock.elapsedTime * 0.8) * 0.03
   })
   return (
-    <mesh ref={ref} rotation-x={-Math.PI / 2} position={[SEA_X + 100, 0.06, 5]} receiveShadow>
+    <mesh ref={ref} rotation-x={-Math.PI / 2} position={[SEA_X + 100, 0.06, 5]} material={material} receiveShadow>
       <planeGeometry args={[200, 300]} />
-      <meshStandardMaterial color={COLORS.sea} roughness={0.25} metalness={0.15} transparent opacity={0.92} />
     </mesh>
   )
 }

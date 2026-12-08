@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { weatherTemple } from './templeMaterials'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { AdditiveBlending, Shape } from 'three'
@@ -533,6 +534,7 @@ export function Gopuram({ at }) {
       o.receiveShadow = true
       if (o.material?.metalness > 0.5) o.material.envMapIntensity = 1.2
     })
+    weatherTemple(root)
     return root
   }, [scene])
   return (
