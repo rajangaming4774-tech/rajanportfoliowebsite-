@@ -1,0 +1,12 @@
+# Unreal generated folders
+Saved/
+Intermediate/
+DerivedDataCache/
+Binaries/
+Build/
+# downloaded source models (1.1 GB, re-downloadable)
+SourceArt/
+# script run output
+Scripts/*.log
+Scripts/*.out
+*.bak-*
