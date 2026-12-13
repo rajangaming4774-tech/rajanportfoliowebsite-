@@ -9,7 +9,10 @@ const World = lazy(() => import('./world/World'))
 const Opening = lazy(() => import('./opening/Opening'))
 
 // Stages: 'terminal' → 'opening' (cinematic) → 'world' (the game), or 'classic' (plain site).
-// #classic in the URL opens the classic site directly, handy for sharing with recruiters.
+// The classic site also lives at /portfolio/ as its own prerendered page for search engines;
+// opening it from here shows that address, so a copied link points at the indexable page.
+// Old #classic links still open the classic site directly.
+const CLASSIC_PATH = '/portfolio/'
 const initialStage = () => (window.location.hash === '#classic' ? 'classic' : 'terminal')
 
 const TERMINAL_EXIT_MS = 900 // matches the crt-off animation
@@ -18,9 +21,9 @@ export default function App() {
   const [stage, setStage] = useState(initialStage)
 
   useEffect(() => {
-    const hash = stage === 'classic' ? '#classic' : ''
-    if (window.location.hash !== hash) {
-      history.replaceState(null, '', `${window.location.pathname}${hash}`)
+    const url = stage === 'classic' ? CLASSIC_PATH : '/'
+    if (`${window.location.pathname}${window.location.hash}` !== url) {
+      history.replaceState(null, '', url)
     }
     window.scrollTo(0, 0)
   }, [stage])

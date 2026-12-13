@@ -172,16 +172,18 @@ export default function Terminal({ onEnter, onClassic }) {
           <span className="dot dot-yellow" />
           <span className="dot dot-green" />
           <span className="term-title">{PROMPT.replace('$', '')} — zsh</span>
-          <button
-            type="button"
+          {/* A real link so search engines find /portfolio/; a click switches in place. */}
+          <a
+            href="/portfolio/"
             className="term-skip"
             onClick={(e) => {
+              e.preventDefault()
               e.stopPropagation()
               onClassic()
             }}
           >
             Skip to classic site →
-          </button>
+          </a>
         </header>
 
         <div className="term-body" ref={scrollRef}>

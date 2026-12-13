@@ -82,6 +82,7 @@
   padding: 4px 10px;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
 }
 .term-skip:hover,
 .term-skip:focus-visible {
