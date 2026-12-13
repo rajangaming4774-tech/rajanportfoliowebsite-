@@ -18,7 +18,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { stripLightsAndCameras } from './props/gltf'
 import { HUMAN_MODEL, WOMAN_MODELS } from './humanModels'
-import { LEG, SHIN, THIGH, WALK_DUTY, solveLeg, walkFoot, walkHeight, walkParams } from './gait'
+import { LEG, SHIN, THIGH, runHeight, runLeg, runParams, solveLeg, walkFoot, walkHeight, walkParams } from './gait'
 
 // The rigged human modelled in Higgsfield 3D (public/models/rajan-v6.glb): 16 bones, ~4.9k triangles,
 // origin at the feet, faces +z, 1.75 m. Parts are named by material: Skin, Hair, Tee
@@ -35,18 +35,11 @@ import { LEG, SHIN, THIGH, WALK_DUTY, solveLeg, walkFoot, walkHeight, walkParams
 // frame. It's skipped entirely while the character is hidden.
 
 
-// Leg lengths (hip to knee 0.42 m, knee to ankle 0.41 m) live in gait.js.
-const MAX_REACH = 0.62 // furthest the foot gets ahead of / behind the hip
-// Running: hip height at touch-down / take-off, the dip at mid-stance and the rise in
-// flight (about 8 cm of bounce in all, like a real runner), and where the foot lands.
-const RUN_HIP = 0.765
-const RUN_DIP = 0.02
-const RUN_RISE = 0.04
-const RUN_REACH = 0.28
+// Leg lengths (hip to knee 0.42 m, knee to ankle 0.41 m) and the walk / run cycles live in gait.js.
 const DEG = Math.PI / 180
 // scratch for the leg solver (one frame, one leg at a time)
 const FOOT = { x: 0, ay: 0, pitch: 0, thigh: 0, knee: 0 }
-const RUN = { thigh: 0, knee: 0, foot: 0, stance: false }
+const RUN = { x: 0, ay: 0, pitch: 0, thigh: 0, knee: 0, foot: 0, lift: 0, stance: false }
 
 // GLTFLoader strips '.' from node names: 'UpperLeg.L' → 'UpperLegL'.
 const BONES = ['Hips', 'Spine', 'Neck', 'Head', 'UpperArmL', 'LowerArmL', 'HandL', 'UpperArmR', 'LowerArmR', 'HandR',
@@ -128,7 +121,7 @@ export default function RiggedHuman({ anim, colors, plaid, shades = true, scale 
         side: bone.parent ? new Vector3(1, 0, 0).applyQuaternion(toModel(bone.parent).invert()) : new Vector3(1, 0, 0),
       }
     }
-    rig.current = { bones, q: new Quaternion(), phase: Math.random(), legL: {}, legR: {}, gait: {}, h: LEG, run: 0, air: 0, airTime: 0, move: 0, t: Math.random() * 10 }
+    rig.current = { bones, q: new Quaternion(), phase: Math.random(), legL: {}, legR: {}, gait: {}, runGait: {}, h: LEG, run: 0, air: 0, airTime: 0, move: 0, t: Math.random() * 10 }
     return () => {
       for (const b of Object.values(bones)) {
         b.bone.quaternion.copy(b.rest)
@@ -162,22 +155,14 @@ export default function RiggedHuman({ anim, colors, plaid, shades = true, scale 
     // Walking (gait.js): heel strike, the knee giving under the weight, heel-off and a
     // roll over the toes, then a swing with the knee bent ~60°; the planted ankle stays
     // exactly where it landed and the hips ride up and over it.
-    // Running: a short, springy foot contact under the body (the foot lands ~0.3 m ahead
-    // of the hip, not far out in front), a long flight, ~180 steps/min.
+    // Running (gait.js): the foot lands nearly flat just ahead of the hip, stays planted
+    // while the body passes over it and pushes off from the ball of the foot; then a
+    // flight with the heel kicking up and the knee driving forward. ~180 steps/min.
     const run = r.run
     const g = walkParams(rel, r.gait)
-    const runRate = 1.3 + 0.03 * rel // strides per second
-    const runDuty = rel > 0.05 ? Math.min(0.4, Math.max(0.12, (2 * RUN_REACH * runRate) / rel)) : 0.4
-    const duty = WALK_DUTY + (runDuty - WALK_DUTY) * run // fraction of the cycle a foot is planted
-    const rate = g.rate + (runRate - g.rate) * run
+    const rg = runParams(rel, r.runGait)
+    const rate = g.rate + (rg.rate - g.rate) * run
     r.phase = (r.phase + rate * dt) % 1
-    // Reach that makes the planted foot keep pace with the ground at this rate and size.
-    const reach = rate > 0 ? Math.min(MAX_REACH, (rel * duty) / (2 * rate)) : 0
-    const swingKnee = 58 + 42 * run // knee bend at mid-swing, degrees
-    const stanceKnee = 6
-    // running: knee bend at touch-down / take-off, from the hip height and foot position
-    const landKnee =
-      Math.acos(Math.max(-1, Math.min(1, (RUN_HIP * RUN_HIP + reach * reach - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)))) / DEG
     const air = r.air
     const m = r.move * (1 - air)
     const idle = 1 - r.move
@@ -195,47 +180,6 @@ export default function RiggedHuman({ anim, colors, plaid, shades = true, scale 
       if (out) b.bone.quaternion.multiply(r.q.setFromAxisAngle(b.az, out * b.outSign * DEG))
     }
     const mix = (v, jump) => v * (1 - ja) + jump * ja
-
-    // The running leg at cycle position u: foot offset (forward of the hip), knee bend,
-    // thigh angle (from the two-bone leg: the ankle sits `x` ahead of the hip), sole angle.
-    const runLeg = (u, out) => {
-      let x
-      let knee
-      let stance
-      if (u < duty) {
-        stance = true
-        x = reach * (1 - (2 * u) / duty) // touch-down in front → take-off behind, at body speed
-        // The leg is a spring. The hips follow a gentle dip, lowest at mid-stance; the
-        // knee bends just enough for the foot to stay on the ground.
-        const kw = stanceKnee * DEG
-        const Dw = Math.sqrt(THIGH * THIGH + SHIN * SHIN + 2 * THIGH * SHIN * Math.cos(kw))
-        const hWalk = Math.sqrt(Math.max(0, Dw * Dw - x * x))
-        const hRun = RUN_HIP - RUN_DIP * Math.sin((Math.PI * u) / duty)
-        const h = hWalk + (hRun - hWalk) * run
-        const Dn = Math.min(THIGH + SHIN - 1e-4, Math.sqrt(h * h + x * x))
-        const c = (Dn * Dn - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)
-        knee = Math.acos(Math.max(-1, Math.min(1, c))) / DEG
-      } else {
-        stance = false
-        const w = (u - duty) / (1 - duty) // swing progress
-        x = -reach + 2 * reach * (w * w * (3 - 2 * w))
-        // Swing starts and ends at the planted knee bend, so the knee doesn't snap at
-        // take-off or touch-down.
-        const ends = stanceKnee + (landKnee - stanceKnee) * run
-        knee = ends + (swingKnee - ends) * Math.sin(Math.PI * Math.min(1, w * 1.15))
-      }
-      const kr = knee * DEG
-      const D = Math.sqrt(THIGH * THIGH + SHIN * SHIN + 2 * THIGH * SHIN * Math.cos(kr)) // hip → ankle
-      const delta = Math.atan2(SHIN * Math.sin(kr), THIGH + SHIN * Math.cos(kr))
-      const xs = Math.max(-0.95 * D, Math.min(0.95 * D, x))
-      const thigh = Math.asin(xs / D) + delta
-      out.thigh = thigh / DEG
-      out.knee = knee
-      // Sole flat on the ground while planted; toes lift as the foot swings through.
-      const flat = (kr - thigh) / DEG
-      out.foot = stance ? flat : flat * 0.5 + 12
-      out.stance = stance
-    }
 
     // Hip height for the walk, eased a touch so the hand-over between steps is soft
     // (the legs are solved to whatever height the hips really are, so feet stay planted).
@@ -255,11 +199,11 @@ export default function RiggedHuman({ anim, colors, plaid, shades = true, scale 
       }
       out.flight = false
       if (run > 0.002) {
-        runLeg(u, RUN)
+        runLeg(rg, u, RUN)
         thigh += (RUN.thigh - thigh) * run
         knee += (RUN.knee - knee) * run
         foot += (RUN.foot - foot) * run
-        lift *= 1 - run
+        lift += (RUN.lift - lift) * run
         out.flight = run > 0.5 && !RUN.stance
       }
       out.thigh = thigh * m
@@ -299,17 +243,21 @@ export default function RiggedHuman({ anim, colors, plaid, shades = true, scale 
 
     // Arms swing against the legs (left arm forward with the right foot); elbows bend
     // more as the pace picks up. The chest turns against the pelvis, head stays steady.
-    // Walking: loose arms, swing growing with pace. Running: shoulders swing ~38° with
-    // the elbows held near 90° (not flung out straight behind).
-    const armAmp = (12 + 9 * Math.min(rel, 2)) * (1 - run) + 38 * run
-    const elbow = 10 + 15 * run // extra bend on the forward swing
-    const elbowBase = 12 + 68 * run
-    set('UpperArmL', mix(-armAmp * swing * m + breath * 1.5 * idle, 130), 0, mix(6 + 2 * idle, 25))
-    set('UpperArmR', mix(armAmp * swing * m - breath * 1.5 * idle, 110), 0, mix(6 + 2 * idle, 25))
+    // Walking: loose arms, swing growing with pace. Running: elbows held near 90°, the
+    // hand comes up to about chest height in front and the elbow drives well back
+    // behind the body (the backswing is the bigger one).
+    const walkArm = 12 + 9 * Math.min(rel, 2)
+    const armFwd = walkArm * (1 - run) + 30 * run
+    const armBack = walkArm * (1 - run) + 50 * run
+    const arm = (sw) => -(sw < 0 ? armFwd : armBack) * sw // + = forward
+    const elbow = 10 + 18 * run // extra bend on the forward swing
+    const elbowBase = 12 + 70 * run
+    set('UpperArmL', mix(arm(swing) * m + breath * 1.5 * idle, 130), 0, mix(6 + 2 * idle + 4 * run, 25))
+    set('UpperArmR', mix(arm(-swing) * m - breath * 1.5 * idle, 110), 0, mix(6 + 2 * idle + 4 * run, 25))
     set('LowerArmL', mix((elbowBase + elbow * pos(-swing)) * m + 12 * (1 - m), 25), 0, 0)
     set('LowerArmR', mix((elbowBase + elbow * pos(swing)) * m + 12 * (1 - m), 35), 0, 0)
     const lean = 3 + 9 * run
-    const chest = sideL * 5 * swing * m // the shoulder opposite the leading foot comes forward
+    const chest = sideL * (5 + 4 * run) * swing * m // the shoulder opposite the leading foot comes forward
     set('Spine', mix(lean * m + breath * 1.2 * idle, 8), chest - pelTwist * (1 - ja), 0, false)
     const spine = r.bones.Spine
     if (spine && list) spine.bone.quaternion.multiply(r.q.setFromAxisAngle(spine.az, -1.3 * list * (1 - ja) * DEG))
@@ -325,10 +273,9 @@ export default function RiggedHuman({ anim, colors, plaid, shades = true, scale 
         THIGH * Math.cos(thighDeg * DEG) + SHIN * Math.cos((thighDeg - kneeDeg) * DEG)
       let h = Math.max(reachDown(L.thigh, L.knee) + L.lift, reachDown(R.thigh, R.knee) + R.lift)
       if (L.flight && R.flight) {
-        // Both feet in the air (running): the body keeps its take-off / landing height
-        // and rises a little through the flight, instead of following the tucked legs.
-        const f = ((((r.phase - duty) % 0.5) + 0.5) % 0.5) / (0.5 - duty)
-        h = LEG + (RUN_HIP + RUN_RISE * Math.sin(Math.PI * Math.min(1, Math.max(0, f))) - LEG) * m
+        // Both feet in the air (running): the body flies like a thrown ball between
+        // take-off and touch-down, instead of following the tucked legs.
+        h = LEG + (runHeight(rg, r.phase) - LEG) * m
       }
       const bob = (h - LEG) * (1 - ja) + breath * 0.003 * idle
       hips.bone.quaternion.copy(hips.rest)

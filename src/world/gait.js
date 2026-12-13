@@ -107,3 +107,140 @@ export function solveLeg(x, ay, h, out) {
   out.knee = k / DEG
   out.thigh = (Math.atan2(x, h - ay) + Math.atan2(SHIN * Math.sin(k), THIGH + SHIN * Math.cos(k))) / DEG
 }
+
+// ---------------------------------------------------------------------------------
+// Running, from running-gait kinematics (Novacheck 1998 "The biomechanics of running";
+// physio-pedia "Running biomechanics"):
+//   - ~170-180 steps/min; the foot is on the ground for under a fifth of the cycle and
+//     both feet are off the ground in between (the flight phase)
+//   - the foot lands nearly flat, just ahead of the hip (not far out in front); the knee
+//     gives to ~45° at mid-stance, then the heel peels up and the foot pushes off from
+//     the ball of the foot well behind the body, the knee almost straight again
+//   - early swing: the heel kicks up towards the buttock (knee ~110-120°) while the thigh
+//     comes through; late swing: the knee drives forward and up (thigh ~55°), the shank
+//     swings out and the leg reaches down to land
+//   - the body is lowest at mid-stance and rises like a thrown ball through the flight
+// `u` is a leg's position in its own cycle (0 = touch-down, g.duty = toe-off).
+
+const G = 9.8
+const RUN_H0 = 0.765 // hip height above the ankles' rest height at touch-down / toe-off
+const RUN_DIP = 0.015 // extra drop at mid-stance
+const RUN_LAND_PITCH = 6 // sole a touch toes-up as the foot lands (midfoot strike)
+const RUN_HEEL_OFF = 35 // sole angle when the toes leave the ground, degrees
+
+// Swing keys [w, thigh, knee, ankle]: an easy jog and a fast run; mixed by pace.
+// Angles in degrees: thigh + = forward, knee + = bent, ankle + = toes up (relative to the shin).
+const JOG_SWING = [
+  [0.18, -12, 55, -12],
+  [0.4, 6, 88, -6],
+  [0.62, 30, 78, 4],
+  [0.8, 36, 46, 5],
+  [0.93, 30, 24, 3],
+]
+const FAST_SWING = [
+  [0.18, -16, 78, -18],
+  [0.38, 8, 118, -10],
+  [0.6, 48, 102, 4],
+  [0.78, 57, 56, 8],
+  [0.92, 40, 24, 5],
+]
+
+const RUN_TMP = { x: 0, ay: 0, pitch: 0, thigh: 0, knee: 0 }
+
+/** Step geometry for a running speed (m/s at the model's own size). Fills `g`. */
+export function runParams(rel, g) {
+  g.rate = 1.3 + 0.03 * rel // strides per second (~180 steps/min at 6.5 m/s)
+  const want = clamp(0.3 + 0.07 * rel, 0.5, 0.76) // ground the body covers over a planted foot
+  g.duty = rel > 0.05 ? clamp((want * g.rate) / rel, 0.15, 0.4) : 0.4
+  g.len = rel > 0.05 ? (rel * g.duty) / g.rate : 0 // exactly what the body covers: no foot slide
+  g.land = clamp(0.2 + 0.016 * rel, 0.2, 0.31) * Math.min(1, g.len / 0.5) // ankle ahead of the hip at touch-down
+  const tf = (0.5 - g.duty) / Math.max(g.rate, 0.5) // flight time
+  g.rise = Math.min(0.06, (G * tf * tf) / 8)
+  g.q = clamp((rel - 2.5) / 4, 0, 1) // jog → fast run
+  // The swing has to start and end exactly where the stance leg leaves off / picks up.
+  runStance(g, g.duty, RUN_TMP)
+  g.offThigh = RUN_TMP.thigh
+  g.offKnee = RUN_TMP.knee
+  g.offAnkle = RUN_TMP.knee - RUN_TMP.thigh + RUN_TMP.pitch
+  runStance(g, 0, RUN_TMP)
+  g.landThigh = RUN_TMP.thigh
+  g.landKnee = RUN_TMP.knee
+  g.landAnkle = RUN_TMP.knee - RUN_TMP.thigh + RUN_TMP.pitch
+  return g
+}
+
+/** Hip-joint height above the ankles' resting height at this point of the run cycle. */
+export function runHeight(g, phase) {
+  const s = phase % 0.5 // the leg that touched down last
+  if (s < g.duty) return RUN_H0 - RUN_DIP * Math.sin((Math.PI * s) / g.duty)
+  const f = (s - g.duty) / (0.5 - g.duty)
+  return RUN_H0 + g.rise * 4 * f * (1 - f)
+}
+
+// Planted foot: the ball of the foot stays put while the body passes over it; late in
+// the stance the heel lifts and the foot rolls over the ball until the toes leave.
+function runStance(g, u, out) {
+  const s = g.duty > 0 ? u / g.duty : 0
+  const p = RUN_HEEL_OFF * smooth((s - 0.45) / 0.55) * DEG
+  const ball = g.land + TOE - g.len * s
+  out.x = ball - TOE * Math.cos(p)
+  out.ay = TOE * Math.sin(p)
+  out.pitch = RUN_LAND_PITCH * (1 - smooth(s / 0.2)) - p / DEG
+  solveLeg(out.x, out.ay, RUN_H0 - RUN_DIP * Math.sin(Math.PI * s), out)
+}
+
+/**
+ * Running leg at cycle position `u`. Fills out.thigh / out.knee (deg), out.foot (the
+ * ankle bone's angle, + = toes up), out.lift (ankle above its rest height while planted)
+ * and out.stance.
+ */
+export function runLeg(g, u, out) {
+  if (u < g.duty) {
+    runStance(g, u, out)
+    out.foot = out.knee - out.thigh + out.pitch
+    out.lift = out.ay
+    out.stance = true
+    return
+  }
+  out.stance = false
+  out.lift = 0
+  const w = (u - g.duty) / (1 - g.duty)
+  // Keys: toe-off, the mid-swing poses (jog ↔ fast), touch-down.
+  let i = 0
+  while (i < JOG_SWING.length && swingKey(g, i, 0) <= w) i++
+  // segment between key i-1 and key i (keys -1 and N are toe-off and touch-down)
+  for (let c = 1; c <= 3; c++) {
+    const w0 = swingKey(g, i - 1, 0)
+    const w1 = swingKey(g, i, 0)
+    const p0 = swingKey(g, i - 1, c)
+    const p1 = swingKey(g, i, c)
+    const m0 = slope(g, i - 1, c)
+    const m1 = slope(g, i, c)
+    const h = w1 - w0
+    const t = h > 0 ? (w - w0) / h : 0
+    const t2 = t * t
+    const t3 = t2 * t
+    const v = (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * h * m1
+    if (c === 1) out.thigh = v
+    else if (c === 2) out.knee = Math.max(0, v)
+    else out.foot = v
+  }
+}
+
+// Key `i` of the swing (-1 = toe-off, N = touch-down), component c: 0 w, 1 thigh, 2 knee, 3 ankle.
+function swingKey(g, i, c) {
+  const n = JOG_SWING.length
+  if (i < 0) return [0, g.offThigh, g.offKnee, g.offAnkle][c]
+  if (i >= n) return [1, g.landThigh, g.landKnee, g.landAnkle][c]
+  const a = JOG_SWING[i][c]
+  return a + (FAST_SWING[i][c] - a) * g.q
+}
+
+// Catmull-Rom style slope at key i (one-sided at the ends), for a smooth C1 swing.
+function slope(g, i, c) {
+  const n = JOG_SWING.length
+  const lo = Math.max(-1, i - 1)
+  const hi = Math.min(n, i + 1)
+  const dw = swingKey(g, hi, 0) - swingKey(g, lo, 0)
+  return dw > 0 ? (swingKey(g, hi, c) - swingKey(g, lo, c)) / dw : 0
+}
