@@ -122,7 +122,6 @@ html:has(.classic) {
 /* Hero */
 .c-hero {
   display: grid;
-  grid-template-columns: 1fr auto;
   align-items: center;
   gap: clamp(24px, 5vw, 64px);
   max-width: 1080px;
@@ -162,15 +161,6 @@ html:has(.classic) {
   margin: 20px 0 0;
   font-size: 14px;
   color: var(--dim);
-}
-.c-photo {
-  width: clamp(180px, 26vw, 320px);
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 24px;
-  border: 1px solid var(--line);
-  box-shadow: 0 0 0 8px rgba(255, 179, 71, 0.06), 0 30px 60px rgba(0, 0, 0, 0.5);
 }
 
 .c-btn {
@@ -420,8 +410,6 @@ html:has(.classic) {
   .c-nav-links a { padding: 12px 10px; }
   .c-btn { width: 100%; text-align: center; overflow-wrap: anywhere; }
   .c-hero-cta { flex-direction: column; }
-  .c-hero { grid-template-columns: 1fr; }
-  .c-photo { order: -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

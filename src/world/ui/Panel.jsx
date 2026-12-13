@@ -7,7 +7,6 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
 function About() {
   return (
     <div className="panel-about">
-      <img className="panel-photo" src={profile.photo} alt={profile.name} />
       <div>
         <p className="panel-role">{profile.role}</p>
         {profile.about.map((p) => (

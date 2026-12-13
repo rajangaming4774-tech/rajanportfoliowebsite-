@@ -114,7 +114,6 @@ export default function ClassicSite({ onTerminal }) {
             📍 {profile.location} · {profile.availability}
           </p>
         </div>
-        <img data-reveal className="c-photo" src={profile.photo} alt={`Portrait of ${profile.name}`} width="320" height="320" />
       </header>
 
       <main>

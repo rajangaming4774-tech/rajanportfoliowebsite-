@@ -5,10 +5,8 @@ import ErrorBoundary from './ErrorBoundary'
 
 // The 3D world (three.js + physics) is the heavy part, so it loads only when needed.
 const World = lazy(() => import('./world/World'))
-// The cinematic opening (a golden-hour landscape) plays between the terminal and the world.
-const Opening = lazy(() => import('./opening/Opening'))
 
-// Stages: 'terminal' → 'opening' (cinematic) → 'world' (the game), or 'classic' (plain site).
+// Stages: 'terminal' → 'world' (the game), or 'classic' (plain site).
 // The classic site also lives at /portfolio/ as its own prerendered page for search engines;
 // opening it from here shows that address, so a copied link points at the indexable page.
 // Old #classic links still open the classic site directly.
@@ -39,24 +37,14 @@ export default function App() {
   }, [])
 
   const enterWorld = useCallback(() => {
-    // Start downloading the opening while the terminal animation plays.
-    import('./opening/Opening').catch(() => {})
-    setTimeout(() => setStage('opening'), TERMINAL_EXIT_MS)
+    // Start downloading the world while the terminal animation plays.
+    import('./world/World').catch(() => {})
+    setTimeout(() => setStage('world'), TERMINAL_EXIT_MS)
   }, [])
-  const startWorld = useCallback(() => setStage('world'), [])
   const openClassic = useCallback(() => setStage('classic'), [])
   const openTerminal = useCallback(() => setStage('terminal'), [])
 
   if (stage === 'classic') return <ClassicSite onTerminal={openTerminal} />
-  if (stage === 'opening') {
-    return (
-      <ErrorBoundary onClassic={openClassic} onTerminal={openTerminal}>
-        <Suspense fallback={<div className="app-loading">Riding in…</div>}>
-          <Opening onEnter={startWorld} />
-        </Suspense>
-      </ErrorBoundary>
-    )
-  }
   if (stage === 'world') {
     return (
       <ErrorBoundary onClassic={openClassic} onTerminal={openTerminal}>

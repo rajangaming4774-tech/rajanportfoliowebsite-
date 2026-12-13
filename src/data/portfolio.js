@@ -7,7 +7,6 @@ export const profile = {
   role: 'Full-Stack Web Developer & AI Integration Specialist',
   location: 'Chennai, India',
   availability: 'Available worldwide (remote)',
-  photo: '/rajan-profile.jpg',
   tagline: 'I build web apps that look stunning and think for themselves.',
   about: [
     "I'm a full-stack web developer and AI integration specialist from Chennai, working with clients worldwide.",
