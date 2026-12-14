@@ -99,7 +99,7 @@ export default function ClassicSite({ onTerminal }) {
       <header className="c-hero" id="top">
         <div className="c-hero-text" data-reveal>
           <p className="c-kicker">வணக்கம், I'm</p>
-          <h1>{profile.name}</h1>
+          <h1>{profile.name} M</h1>
           <p className="c-role">{profile.role}</p>
           <p className="c-tagline">{profile.tagline}</p>
           <div className="c-hero-cta">
@@ -207,6 +207,12 @@ export default function ClassicSite({ onTerminal }) {
       <footer className="c-footer">
         <p>
           © {YEAR} {profile.name} · Made in Chennai with filter coffee ☕
+        </p>
+        <p className="c-footer-links">
+          <a href="/">Play the 3D portfolio</a> · <a href="/unreal-version/">Unreal Engine version</a> ·{' '}
+          <a href="https://www.linkedin.com/in/rajan-m-webdev/" target="_blank" rel="noopener">
+            LinkedIn
+          </a>
         </p>
       </footer>
     </div>

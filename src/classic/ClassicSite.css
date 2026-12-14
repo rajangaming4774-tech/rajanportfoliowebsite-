@@ -389,6 +389,20 @@ html:has(.classic) {
   color: var(--dim);
 }
 
+.c-footer-links {
+  margin-top: 8px;
+}
+
+.c-footer-links a {
+  color: var(--dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.c-footer-links a:hover {
+  color: var(--text, #fff);
+}
+
 @keyframes c-blink {
   50% { opacity: 0; }
 }
